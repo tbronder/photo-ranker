@@ -85,7 +85,8 @@ progress { width: 100%; height: 18px; }
       <div class="stat"><label>% repeats<br><input id="b-pct" type="number" value="10" min="0" max="50" style="width:90px"></label></div>
       <div class="stat"><label>Model<br><input id="b-model" list="model-list" style="width:230px"></label>
         <datalist id="model-list"></datalist></div>
-      <div class="stat"><button id="b-run" onclick="startBatch()" style="font-size:1.1em;padding:.5em 1.4em;margin-top:.9em">Run batch</button></div>
+      <div class="stat"><button id="b-run" onclick="startBatch()" style="font-size:1.1em;padding:.5em 1.4em;margin-top:.9em">Run batch</button>
+        <div id="b-err" style="color:#c62828;font-size:.85em;margin-top:.4em"></div></div>
     </div>
     <div id="bprog"></div>
     <div id="batchlog"></div>
@@ -287,16 +288,23 @@ async function loadBatchRubric() {
 }
 
 async function startBatch() {
+  $("b-run").disabled = true;
+  $("b-err").textContent = "";
+  $("bprog").innerHTML = "<p>Batch starting — preparing photo list…<br><progress></progress></p>";
   const r = await j("/api/batch/start", { method: "POST",
     body: JSON.stringify({ size: +$("b-size").value, repeat_pct: +$("b-pct").value, model: $("b-model").value.trim() }) });
-  if (r.error) alert(r.error); else pollBatch();
+  if (r.error) { $("b-err").textContent = r.error; $("b-run").disabled = false; }
+  else pollBatch();
 }
 let pollTimer;
 async function pollBatch() {
   clearTimeout(pollTimer);
   const s = await j("/api/batch/status");
   $("b-run").disabled = s.running;
-  $("bprog").innerHTML = s.total ?
+  $("bprog").innerHTML = (s.running && !s.total) ?
+    `<p>Batch starting — preparing photo list…${s.model ? " · model " + s.model : ""}<br>
+     <progress></progress><br><small>${s.current || ""}</small></p>` :
+    s.total ?
     `<p>${s.running ? "Running" : "Last run"}: ${s.done}/${s.total} · errors ${s.errors} · tier changes ${s.tier_changes}${s.model ? " · model " + s.model : ""}<br>
      <progress value="${s.done}" max="${s.total}"></progress><br><small>${s.current || ""}</small></p>` : "<p>No batch run yet this session.</p>";
   $("batchlog").textContent = (s.log || []).join("\n");
