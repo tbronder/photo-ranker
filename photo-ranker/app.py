@@ -4,7 +4,7 @@
 Reads the scoring rubric live from photo-scoring-system.html in the data dir,
 scores photos via the Claude API, stores full score history in photo_rankings.db.
 """
-import base64, io, json, os, re, shutil, sqlite3, threading, hashlib, html, subprocess
+import base64, json, os, re, sqlite3, threading, hashlib, subprocess
 import urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -71,8 +71,10 @@ class TextExtract(HTMLParser):
     def handle_data(self, d):
         if not self.skip: self.parts.append(d)
 
-def load_rubric():
-    raw = open(RUBRIC, encoding="utf-8").read()
+def load_rubric(raw=None):
+    if raw is None:
+        with open(RUBRIC, encoding="utf-8") as f:
+            raw = f.read()
     p = TextExtract(); p.feed(raw)
     text = re.sub(r"\n{3,}", "\n\n", "".join(p.parts)).strip()
     ver = re.search(r"Algorithm version:\s*\|?\s*([0-9][0-9.]*)", text)
@@ -106,8 +108,9 @@ def rubric_payload(rev=None):
         if code != 0: raise ValueError(err or "revision not found")
         raw = out
     else:
-        raw = open(RUBRIC, encoding="utf-8").read()
-    meta = load_rubric()
+        with open(RUBRIC, encoding="utf-8") as f:
+            raw = f.read()
+    meta = load_rubric(raw)
     return {"raw": raw, "version": meta["version"],
             "thresholds": {"t1": meta["t1"], "t2": meta["t2"]},
             "history": rubric_history(), "rev": rev}
@@ -116,7 +119,8 @@ def rubric_save(payload):
     text = payload.get("text", "")
     if "<html" not in text.lower():
         raise ValueError("content does not look like the scoring HTML document")
-    open(RUBRIC, "w", encoding="utf-8").write(text)
+    with open(RUBRIC, "w", encoding="utf-8") as f:
+        f.write(text)
     msg = (payload.get("message") or "").strip() or "Update scoring rubric via Photo Ranker UI"
     git_cmd("add", os.path.basename(RUBRIC))
     code, out, err = git_cmd("-c", "user.name=Photo Ranker", "-c", "user.email=photo-ranker@local",
@@ -148,13 +152,15 @@ def sidecar(rel):
     for cand in (base + ".json", base + ".supplemental-metadata.json",
                  os.path.splitext(base)[0] + ".json"):
         if os.path.exists(cand):
-            try: return json.load(open(cand, encoding="utf-8"))
+            try:
+                with open(cand, encoding="utf-8") as f: return json.load(f)
             except Exception: pass
     import glob as _g
     hits = _g.glob(os.path.join(os.path.dirname(base),
                                 os.path.basename(base)[:40] + "*json"))
     for h in hits:
-        try: return json.load(open(h, encoding="utf-8"))
+        try:
+            with open(h, encoding="utf-8") as f: return json.load(f)
         except Exception: pass
     return {}
 
@@ -184,7 +190,8 @@ Respond with ONLY a JSON object, no other text:
 
 def call_claude(rel, rubric, model):
     tp = ensure_thumb(rel)
-    img_b64 = base64.b64encode(open(tp, "rb").read()).decode()
+    with open(tp, "rb") as f:
+        img_b64 = base64.b64encode(f.read()).decode()
     meta = sidecar(rel)
     m = {"taken": meta.get("photoTakenTime", {}).get("formatted", "unknown"),
          "gps": bool((meta.get("geoData") or {}).get("latitude")),
@@ -364,7 +371,8 @@ def feedback_payload():
     return [dict(r) for r in rows]
 
 # ---------- http ----------
-PAGE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html"), encoding="utf-8").read()
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html"), encoding="utf-8") as _f:
+    PAGE = _f.read()
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -399,7 +407,8 @@ class H(BaseHTTPRequestHandler):
                 with _lock, db() as c:
                     row = c.execute("SELECT rel_path FROM photos WHERE id=?", (pid,)).fetchone()
                 if not row: return self._send(404, {"error": "not found"})
-                self._send(200, open(ensure_thumb(row["rel_path"]), "rb").read(), "image/jpeg")
+                with open(ensure_thumb(row["rel_path"]), "rb") as f:
+                    self._send(200, f.read(), "image/jpeg")
             else: self._send(404, {"error": "not found"})
         except Exception as e:
             self._send(500, {"error": str(e)})
