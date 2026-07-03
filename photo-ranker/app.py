@@ -212,7 +212,11 @@ def call_claude(rel, rubric, model):
     with urllib.request.urlopen(req, timeout=120) as r:
         out = json.load(r)
     text = "".join(b.get("text", "") for b in out.get("content", []))
-    return json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        stop = out.get("stop_reason", "?")
+        raise ValueError(f"no JSON in model reply (stop_reason={stop}): {text.strip()[:200]!r}")
+    return json.loads(m.group(0))
 
 def objective_metrics(rel):
     try:
