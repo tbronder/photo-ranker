@@ -165,12 +165,12 @@ def sidecar(rel):
     return {}
 
 # ---------- thumbnails ----------
-def thumb_path(rel):
-    return os.path.join(THUMBS, hashlib.sha1(rel.encode()).hexdigest() + ".jpg")
+def thumb_path(rel, suffix=""):
+    return os.path.join(THUMBS, hashlib.sha1(rel.encode()).hexdigest() + suffix + ".jpg")
 
-def ensure_thumb(rel, size=1024):
+def ensure_thumb(rel, size=1024, suffix=""):
     os.makedirs(THUMBS, exist_ok=True)
-    tp = thumb_path(rel)
+    tp = thumb_path(rel, suffix)
     if not os.path.exists(tp):
         img = ImageOps.exif_transpose(Image.open(os.path.join(DATA, rel))).convert("RGB")
         img.thumbnail((size, size))
@@ -420,6 +420,13 @@ class H(BaseHTTPRequestHandler):
                     row = c.execute("SELECT rel_path FROM photos WHERE id=?", (pid,)).fetchone()
                 if not row: return self._send(404, {"error": "not found"})
                 with open(ensure_thumb(row["rel_path"]), "rb") as f:
+                    self._send(200, f.read(), "image/jpeg")
+            elif u.path.startswith("/api/full/"):
+                pid = int(u.path.rsplit("/", 1)[1])
+                with _lock, db() as c:
+                    row = c.execute("SELECT rel_path FROM photos WHERE id=?", (pid,)).fetchone()
+                if not row: return self._send(404, {"error": "not found"})
+                with open(ensure_thumb(row["rel_path"], size=2048, suffix="-full"), "rb") as f:
                     self._send(200, f.read(), "image/jpeg")
             else: self._send(404, {"error": "not found"})
         except Exception as e:
