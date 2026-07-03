@@ -3,3 +3,4 @@ photos/*
 review-round1/*
 **/.env
 photo_rankings.db
+photo-ranker/__pycache__
