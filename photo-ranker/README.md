@@ -4,10 +4,12 @@ Local webapp for scoring, reviewing, and ranking your photo library.
 
 ## Setup
 
-1. Create `photo-ranker/.env` with your API key:
+1. Create `photo-ranker/.env` with your API key (and optional overrides):
 
    ```
    ANTHROPIC_API_KEY=sk-ant-...
+   # SCORING_MODEL=claude-sonnet-5   # default scoring model
+   # MAX_TOKENS=800                  # cap on model reply length per photo
    ```
 
 2. Start (from the `photo-ranker` folder):
@@ -27,7 +29,7 @@ Stop with `docker compose down`.
   edit that file to change scoring behavior; no code changes needed.
 - **Batch tab**: choose batch size and % repeats, hit Run. Photos are sent to the
   Claude API. The model is chosen per batch in the UI (defaults to `SCORING_MODEL`
-  from `.env`, or `claude-fable-5`).
+  from `.env`, or `claude-sonnet-5`). `MAX_TOKENS` (default 800) caps each reply.
   Repeats that land in a different tier than before are flagged.
 - **Review tab**: filter by tier/year/confidence/tier-changed/overridden;
   promote or demote with one click (optional reason). Overrides are stored as new

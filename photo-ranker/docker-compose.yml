@@ -9,4 +9,5 @@ services:
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - SCORING_MODEL=${SCORING_MODEL:-claude-sonnet-5}  # default only; model is selectable per batch in the UI
+      - MAX_TOKENS=${MAX_TOKENS:-800}  # cap on model reply length per photo
     restart: unless-stopped
