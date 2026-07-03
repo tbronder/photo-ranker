@@ -47,4 +47,4 @@ retention tiers, keeping only the best and most memorable. Owner: Tyler.
 - The DB is committed to git as a binary snapshot; one historical commit (pre-e6cfef7)
   contains a corrupted copy — don't restore the DB from before that commit.
 - HEIC files need pillow-heif (installed in the Docker image) for thumbnailing.
-- Model is selectable per batch in the UI; `SCORING_MODEL` env is only the default (claude-fable-5).
+- Model is selectable per batch in the UI; `SCORING_MODEL` env is only the default (claude-sonnet-5).
