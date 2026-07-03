@@ -19,7 +19,7 @@ except ImportError:
 
 DATA    = os.environ.get("DATA_DIR", "/data")
 PORT    = int(os.environ.get("PORT", "8080"))
-MODEL   = os.environ.get("SCORING_MODEL", "claude-fable-5")  # default; selectable per batch in UI
+MODEL   = os.environ.get("SCORING_MODEL", "claude-sonnet-5")  # default; selectable per batch in UI
 KNOWN_MODELS = ["claude-fable-5", "claude-opus-4-8", "claude-sonnet-5", "claude-haiku-4-5-20251001"]
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 PHOTOS  = os.path.join(DATA, "photos")
