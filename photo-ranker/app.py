@@ -237,60 +237,72 @@ def latest_scores_map(c):
 
 def run_batch(size, repeat_pct, model):
     import random
-    rubric = load_rubric()
-    algo = rubric["version"] + "-api"
-    scan_photos()
-    with _lock, db() as c:
-        scored = {r["rel_path"]: r["id"] for r in
-                  c.execute("SELECT p.rel_path, p.id FROM photos p JOIN scores s ON s.photo_id=p.id GROUP BY p.id")}
-        cur = c.execute("INSERT INTO batches(size,repeat_pct,model,algo_version,status) VALUES(?,?,?,?,'running')",
-                        (size, repeat_pct, model, algo))
-        BATCH["id"] = cur.lastrowid
-    unscored = [f for f in _index["files"] if f not in scored]
-    n_rep = min(int(round(size * repeat_pct / 100)), len(scored))
-    picks = random.sample(unscored, min(size - n_rep, len(unscored))) + \
-            random.sample(list(scored.keys()), n_rep)
-    random.shuffle(picks)
-    BATCH.update(running=True, done=0, total=len(picks), errors=0, tier_changes=0, log=[], model=model)
-    for rel in picks:
-        BATCH["current"] = rel
-        try:
-            res = call_claude(rel, rubric, model)
-            q, u = float(res["quality"]), float(res["uniqueness"])
-            boost = max(0.0, min(1.5, float(res.get("boost", 0))))
-            comp = round(min(10.0, 0.7 * q + 0.3 * u + boost), 2)
-            tier = 3 if res.get("auto_tier3") else (1 if comp >= rubric["t1"] else 2 if comp >= rubric["t2"] else 3)
-            sharp, clip = objective_metrics(rel)
-            with _lock, db() as c:
-                row = c.execute("SELECT id, year FROM photos WHERE rel_path=?", (rel,)).fetchone()
-                if row: pid = row["id"]
-                else:
-                    meta = sidecar(rel)
-                    geo = meta.get("geoData") or {}
-                    pid = c.execute(
-                        "INSERT INTO photos(rel_path,year,file_size,taken_ts,gps_lat,gps_lon,people) VALUES(?,?,?,?,?,?,?)",
-                        (rel, year_of(rel), os.path.getsize(os.path.join(DATA, rel)),
-                         meta.get("photoTakenTime", {}).get("formatted", ""),
-                         geo.get("latitude"), geo.get("longitude"),
-                         ",".join(p.get("name", "") for p in meta.get("people", []) if isinstance(p, dict)))
-                    ).lastrowid
-                prev = c.execute("SELECT tier FROM scores WHERE photo_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
-                c.execute("""INSERT INTO scores(photo_id,algo_version,quality,uniqueness,composite,tier,confidence,justification,sharpness,clip_pct,batch_id)
-                             VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-                          (pid, algo, q, u, comp, tier, res.get("confidence", "Medium"),
-                           res.get("justification", ""), sharp, clip, BATCH["id"]))
-                if prev and prev["tier"] != tier:
-                    BATCH["tier_changes"] += 1
-                    BATCH["log"].append(f"TIER CHANGE {rel}: {prev['tier']} -> {tier}")
-        except Exception as e:
-            BATCH["errors"] += 1
-            BATCH["log"].append(f"ERROR {rel}: {e}")
-        BATCH["done"] += 1
-    with _lock, db() as c:
-        c.execute("UPDATE batches SET status='done', done=?, errors=?, tier_changes=? WHERE id=?",
-                  (BATCH["done"], BATCH["errors"], BATCH["tier_changes"], BATCH["id"]))
-    BATCH["running"] = False
-    BATCH["current"] = ""
+    try:
+        rubric = load_rubric()
+        algo = rubric["version"] + "-api"
+        scan_photos()
+        with _lock, db() as c:
+            scored = {r["rel_path"]: r["id"] for r in
+                      c.execute("SELECT p.rel_path, p.id FROM photos p JOIN scores s ON s.photo_id=p.id GROUP BY p.id")}
+            cur = c.execute("INSERT INTO batches(size,repeat_pct,model,algo_version,status) VALUES(?,?,?,?,'running')",
+                            (size, repeat_pct, model, algo))
+            BATCH["id"] = cur.lastrowid
+        unscored = [f for f in _index["files"] if f not in scored]
+        n_rep = min(int(round(size * repeat_pct / 100)), len(scored))
+        picks = random.sample(unscored, min(size - n_rep, len(unscored))) + \
+                random.sample(list(scored.keys()), n_rep)
+        random.shuffle(picks)
+        BATCH.update(done=0, total=len(picks), errors=0, tier_changes=0, log=[], model=model)
+        for rel in picks:
+            BATCH["current"] = rel
+            try:
+                res = call_claude(rel, rubric, model)
+                q, u = float(res["quality"]), float(res["uniqueness"])
+                boost = max(0.0, min(1.5, float(res.get("boost", 0))))
+                comp = round(min(10.0, 0.7 * q + 0.3 * u + boost), 2)
+                tier = 3 if res.get("auto_tier3") else (1 if comp >= rubric["t1"] else 2 if comp >= rubric["t2"] else 3)
+                sharp, clip = objective_metrics(rel)
+                with _lock, db() as c:
+                    row = c.execute("SELECT id, year FROM photos WHERE rel_path=?", (rel,)).fetchone()
+                    if row: pid = row["id"]
+                    else:
+                        meta = sidecar(rel)
+                        geo = meta.get("geoData") or {}
+                        pid = c.execute(
+                            "INSERT INTO photos(rel_path,year,file_size,taken_ts,gps_lat,gps_lon,people) VALUES(?,?,?,?,?,?,?)",
+                            (rel, year_of(rel), os.path.getsize(os.path.join(DATA, rel)),
+                             meta.get("photoTakenTime", {}).get("formatted", ""),
+                             geo.get("latitude"), geo.get("longitude"),
+                             ",".join(p.get("name", "") for p in meta.get("people", []) if isinstance(p, dict)))
+                        ).lastrowid
+                    prev = c.execute("SELECT tier FROM scores WHERE photo_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
+                    c.execute("""INSERT INTO scores(photo_id,algo_version,quality,uniqueness,composite,tier,confidence,justification,sharpness,clip_pct,batch_id)
+                                 VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                              (pid, algo, q, u, comp, tier, res.get("confidence", "Medium"),
+                               res.get("justification", ""), sharp, clip, BATCH["id"]))
+                    if prev and prev["tier"] != tier:
+                        BATCH["tier_changes"] += 1
+                        BATCH["log"].append(f"TIER CHANGE {rel}: {prev['tier']} -> {tier}")
+            except Exception as e:
+                BATCH["errors"] += 1
+                BATCH["log"].append(f"ERROR {rel}: {e}")
+            BATCH["done"] += 1
+        with _lock, db() as c:
+            c.execute("UPDATE batches SET status='done', done=?, errors=?, tier_changes=? WHERE id=?",
+                      (BATCH["done"], BATCH["errors"], BATCH["tier_changes"], BATCH["id"]))
+    except Exception as e:
+        BATCH["errors"] += 1
+        BATCH["log"].append(f"ERROR batch aborted: {e}")
+        if BATCH["id"] is not None:
+            try:
+                with _lock, db() as c:
+                    c.execute("UPDATE batches SET status='error', done=?, errors=?, tier_changes=? WHERE id=?",
+                              (BATCH["done"], BATCH["errors"], BATCH["tier_changes"], BATCH["id"]))
+            except Exception:
+                pass
+    finally:
+        BATCH["running"] = False
+        BATCH["current"] = ""
 
 # ---------- api helpers ----------
 def photos_payload(qs):
@@ -432,6 +444,10 @@ class H(BaseHTTPRequestHandler):
                 if not API_KEY: return self._send(400, {"error": "ANTHROPIC_API_KEY not set"})
                 size = max(1, min(1000, int(payload.get("size", 100))))
                 pct = max(0.0, min(50.0, float(payload.get("repeat_pct", 10))))
+                # mark running *before* the thread starts: run_batch scans ~21k files
+                # before it has real totals, and the UI polls immediately.
+                BATCH.update(running=True, done=0, total=0, errors=0, tier_changes=0,
+                             current="preparing batch…", id=None, log=[], model=model)
                 threading.Thread(target=run_batch, args=(size, pct, model), daemon=True).start()
                 self._send(200, {"ok": True})
             else: self._send(404, {"error": "not found"})
