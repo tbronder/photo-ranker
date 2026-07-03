@@ -20,6 +20,7 @@ except ImportError:
 DATA    = os.environ.get("DATA_DIR", "/data")
 PORT    = int(os.environ.get("PORT", "8080"))
 MODEL   = os.environ.get("SCORING_MODEL", "claude-sonnet-5")  # default; selectable per batch in UI
+MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "800"))  # cap on model reply length per photo
 KNOWN_MODELS = ["claude-fable-5", "claude-opus-4-8", "claude-sonnet-5", "claude-haiku-4-5-20251001"]
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 PHOTOS  = os.path.join(DATA, "photos")
@@ -198,7 +199,7 @@ def call_claude(rel, rubric, model):
          "people": [p.get("name") for p in meta.get("people", []) if isinstance(p, dict)],
          "path": rel}
     body = {
-        "model": model, "max_tokens": 400,
+        "model": model, "max_tokens": MAX_TOKENS,
         "messages": [{"role": "user", "content": [
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img_b64}},
             {"type": "text", "text": rubric["text"] + PROMPT_TAIL.format(meta=json.dumps(m))},
