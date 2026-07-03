@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo Ranking System — Scoring Algorithm</title>
+<style>
+  body { font-family: Georgia, serif; max-width: 860px; margin: 2em auto; line-height: 1.5; color: #222; padding: 0 1em; }
+  h1, h2, h3 { font-family: Helvetica, Arial, sans-serif; }
+  h1 { border-bottom: 3px solid #333; padding-bottom: .3em; }
+  h2 { border-bottom: 1px solid #999; padding-bottom: .2em; margin-top: 1.6em; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #999; padding: .45em .6em; text-align: left; vertical-align: top; }
+  th { background: #eee; font-family: Helvetica, Arial, sans-serif; }
+  code { background: #f2f2f2; padding: .1em .3em; }
+  .version { color: #666; font-size: .9em; }
+  .note { background: #fffbe6; border-left: 4px solid #e0c040; padding: .6em 1em; margin: 1em 0; }
+</style>
+</head>
+<body>
+
+<h1>Photo Ranking System</h1>
+<p class="version"><strong>Algorithm version:</strong> 1.1 &nbsp;|&nbsp; <strong>Last updated:</strong> 2026-07-02 &nbsp;|&nbsp; <strong>Status:</strong> Round 2 calibration</p>
+
+<p>Purpose: reduce total photo storage by ranking every image in the
+<code>Photos from &lt;year&gt;</code> directories so that only the best and most
+memorable photographs are retained. Each photo receives a composite score from
+0–10, which maps to a retention tier.</p>
+
+<div class="note">This document is the source of truth for the scoring algorithm.
+It is re-read before every analysis batch; edits made here change how subsequent
+batches are scored. The <strong>Algorithm version</strong> number is recorded with every
+score in the tracking database.</div>
+
+<h2>1. Composite score</h2>
+<p><strong>Composite = 0.70 × Quality + 0.30 × Uniqueness</strong> (each sub-score 0–10)</p>
+
+<h2>2. Quality score (70% weight)</h2>
+<p>Quality is itself a weighted blend of three factors:</p>
+<table>
+<tr><th>Factor</th><th>Weight (within Quality)</th><th>What is assessed</th></tr>
+<tr><td>Focus / technical</td><td>40%</td>
+<td>Sharpness of the main subject (motion blur, missed focus), exposure (blown highlights, crushed shadows), noise, resolution adequacy. Supported by objective metrics: Laplacian-variance sharpness and luminance-histogram clipping, computed per image and used to anchor visual judgment. Intentional shallow depth of field or motion blur used artistically is <em>not</em> penalized.</td></tr>
+<tr><td>Framing / composition</td><td>30%</td>
+<td>Subject placement and balance, horizon level, distracting clutter, awkward crops (cut-off heads/limbs), effective use of light and background. Accidental shots (pocket photos, floors, ceilings) score near 0.</td></tr>
+<tr><td>Visual interest</td><td>30%</td>
+<td>Does the image draw the eye or tell a story? Expressive faces, decisive moments, striking scenery, color and light. A technically perfect but boring photo (blank wall, random parking lot) scores low here.</td></tr>
+</table>
+
+<h2>3. Uniqueness score (30% weight)</h2>
+<table>
+<tr><th>Factor</th><th>Guidance</th></tr>
+<tr><td>Subject rarity</td><td>One-of-a-kind events (weddings, graduations, births, reunions, travel landmarks) score high. The 40th near-identical photo of the same dinner table scores low.</td></tr>
+<tr><td>Location</td><td>Photos from infrequently visited places (per GPS in Takeout JSON sidecars and visual context) score higher than photos from home or routine locations.</td></tr>
+<tr><td>People</td><td>Photos with identifiable people — especially groups, rarely photographed relatives/friends, or multi-generation shots — score higher than empty scenes or objects. People tags in JSON sidecars are used when present.</td></tr>
+<tr><td>Burst / duplicate penalty</td><td>Images taken within a short window (same timestamp cluster, same location) of visually similar frames are treated as a burst: the best frame keeps full uniqueness; the rest are penalized. Screenshots, memes, receipts, and document photos default to very low uniqueness unless clearly personally meaningful.</td></tr>
+<tr><td>Rare conditions / creative framing (v1.1)</td><td>Memorable places in unusual conditions (e.g., landmarks in rare snow), dramatic skies, and deliberately creative framing devices earn a uniqueness boost of +0.5 to +1.5.</td></tr>
+<tr><td>Candid family moments (v1.1)</td><td>People engaged in distinctive activities — displays of affection, travel moments, rare group/family shots in unique settings — earn a uniqueness boost of +0.5 to +1.5. Everyday scenery without people does not receive this boost.</td></tr>
+</table>
+
+<h3>3.1 Automatic score boosts (v1.1)</h3>
+<table>
+<tr><th>Trigger</th><th>Boost</th></tr>
+<tr><td>High-quality portrait (sharp subject, engaging expression, competent composition)</td><td>+1.0 to composite (capped at 10)</td></tr>
+<tr><td>Airplane as a clear subject</td><td>+1.0 to composite (capped at 10)</td></tr>
+</table>
+
+<h3>3.2 Automatic Tier 3 (v1.1, confirmed)</h3>
+<p>Documents, receipts, IDs, warranty pages, screenshots, and household-maintenance
+documentation photos are assigned Tier 3 directly without nuanced scoring.</p>
+
+<h2>4. Tier thresholds</h2>
+<p>Tiers are assigned by fixed composite-score thresholds. Thresholds are calibrated
+so the global distribution lands near the target percentages, and are re-fit
+between rounds if the distribution drifts.</p>
+<table>
+<tr><th>Tier</th><th>Composite score</th><th>Target share</th><th>Meaning</th></tr>
+<tr><td><strong>Tier 1</strong></td><td>≥ 7.0</td><td>Top 10–20%</td><td>Keep — best and most memorable.</td></tr>
+<tr><td><strong>Tier 2</strong></td><td>6.0 – 6.9</td><td>Next 20–30%</td><td>Keep for now — good, revisit later.</td></tr>
+<tr><td><strong>Tier 3</strong></td><td>&lt; 6.0</td><td>Bottom 50–60%</td><td>Deletion candidates.</td></tr>
+</table>
+
+<h2>5. Confidence level</h2>
+<p>Each score carries a confidence: <strong>High</strong> (clear-cut), <strong>Medium</strong>
+(reasonable disagreement possible), <strong>Low</strong> (ambiguous — e.g., personal
+significance can't be judged visually, borderline between tiers). Low-confidence
+images near tier boundaries are prioritized for user review.</p>
+
+<h2>6. Scope and process rules</h2>
+<table>
+<tr><th>Rule</th><th>Detail</th></tr>
+<tr><td>Eligible files</td><td>Still images (JPG, JPEG, HEIC, PNG, WEBP) inside directories named <code>Photos from &lt;year&gt;</code>. Videos and GIFs are excluded from scoring.</td></tr>
+<tr><td>Metadata</td><td>Google Takeout JSON sidecars (timestamps, GPS, people tags) inform the Uniqueness score.</td></tr>
+<tr><td>Tracking</td><td>Every scoring event is recorded in <code>photo_rankings.db</code> with file path, sub-scores, composite, tier, confidence, justification, algorithm version, and date. Re-scores append; history is preserved.</td></tr>
+<tr><td>Re-score flagging</td><td>If a previously scored image lands in a different tier under a newer algorithm version, it is flagged for user review with an explanation.</td></tr>
+</table>
+
+<h2>7. Change log</h2>
+<table>
+<tr><th>Version</th><th>Date</th><th>Change</th></tr>
+<tr><td>1.0</td><td>2026-07-02</td><td>Initial draft from user directions, before Round 1 calibration.</td></tr>
+<tr><td>1.1</td><td>2026-07-02</td><td>Round 1 feedback: Tier thresholds moved to 7.0 / 6.0 (v1.0 produced 3% / 52% / 45%, far from targets). Added uniqueness boosts for rare conditions at memorable places, dramatic skies, creative framing, and candid family/travel moments. Added automatic +1.0 composite boost for high-quality portraits and airplane subjects. Proposed auto-Tier 3 for documents/receipts/screenshots (pending user confirmation). Basis: 8 user promotions from Tier 2 to Tier 1 in Round 1 review.</td></tr>
+</table>
+
+</body>
+</html>

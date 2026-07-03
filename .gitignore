@@ -1,0 +1,5 @@
+.thumbs/*
+photos/*
+review-round1/*
+**/.env
+photo_rankings.db

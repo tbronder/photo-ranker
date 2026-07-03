@@ -1,0 +1,12 @@
+services:
+  photo-ranker:
+    build: .
+    container_name: photo-ranker
+    ports:
+      - "8080:8080"
+    volumes:
+      - ..:/data
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - SCORING_MODEL=${SCORING_MODEL:-claude-fable-5}  # default only; model is selectable per batch in the UI
+    restart: unless-stopped

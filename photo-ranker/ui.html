@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo Ranker</title>
+<style>
+:root { --t1:#2e7d32; --t2:#f9a825; --t3:#c62828; --bg:#f5f5f2; --card:#fff; }
+* { box-sizing: border-box; }
+body { font-family: Helvetica, Arial, sans-serif; margin: 0; background: var(--bg); color: #222; }
+header { background: #263238; color: #fff; padding: .7em 1.2em; display: flex; gap: 1.5em; align-items: baseline; }
+header h1 { font-size: 1.1em; margin: 0 1em 0 0; }
+header a { color: #b0bec5; text-decoration: none; cursor: pointer; font-size: .95em; }
+header a.active { color: #fff; border-bottom: 2px solid #4fc3f7; }
+main { max-width: 1200px; margin: 1em auto; padding: 0 1em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px,1fr)); gap: 1em; }
+.card { background: var(--card); border: 1px solid #ddd; border-radius: 6px; overflow: hidden; }
+.card img { width: 100%; height: 240px; object-fit: contain; background: #1a1a1a; cursor: pointer; }
+.card .body { padding: .6em .8em; font-size: .85em; }
+.path { color: #888; font-size: .8em; word-break: break-all; }
+.badge { display: inline-block; padding: .1em .55em; border-radius: 3px; color: #fff; font-weight: bold; }
+.b1 { background: var(--t1); } .b2 { background: var(--t2); } .b3 { background: var(--t3); }
+.chg { background: #6a1b9a; margin-left: .4em; }
+.ovr { background: #455a64; margin-left: .4em; }
+.tierbtns button { margin-right: .3em; cursor: pointer; }
+.just { margin: .4em 0; }
+.hist { font-size: .78em; color: #666; }
+.filters { display: flex; gap: .8em; flex-wrap: wrap; margin: 0 0 1em; align-items: center; }
+.filters select, .filters input, button { padding: .3em .5em; }
+.stat-row { display: flex; gap: 1em; flex-wrap: wrap; margin-bottom: 1em; }
+.stat { background: var(--card); border: 1px solid #ddd; border-radius: 6px; padding: .8em 1.2em; min-width: 140px; }
+.stat b { font-size: 1.5em; display: block; }
+table { border-collapse: collapse; background: var(--card); width: 100%; }
+th, td { border: 1px solid #ddd; padding: .4em .7em; text-align: left; font-size: .9em; }
+th { background: #eceff1; }
+.bar { background: #eee; height: 14px; border-radius: 7px; overflow: hidden; }
+.bar div { height: 100%; }
+#batchlog { background: #111; color: #9ccc65; font-family: monospace; font-size: .8em; padding: .8em; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+dialog { border: 1px solid #999; border-radius: 8px; max-width: 480px; }
+progress { width: 100%; height: 18px; }
+.warn { background: #fff3e0; border-left: 4px solid #ef6c00; padding: .6em 1em; margin-bottom: 1em; }
+.tiercols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1em; align-items: start; }
+.tiercol h3 { margin: .2em 0 .5em; }
+.tiercol .col { min-height: 320px; display: flex; flex-direction: column; gap: .8em; }
+.tiercol.dragover .col { outline: 3px dashed #4fc3f7; outline-offset: 4px; }
+.tiercols .card img { height: 150px; }
+.tiercols .card { cursor: grab; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Photo Ranker</h1>
+  <a data-tab="dash" class="active">Dashboard</a>
+  <a data-tab="review">Ranking</a>
+  <a data-tab="batch">Batch</a>
+  <a data-tab="scoring">Scoring</a>
+</header>
+<main>
+  <section id="dash"></section>
+  <section id="review" hidden>
+    <div class="filters">
+      <label>Batch <select id="f-batch"><option value="">all</option></select></label>
+      <label>Year <select id="f-year"><option value="">all</option></select></label>
+      <label>Confidence <select id="f-conf"><option value="">all</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+      <label><input type="checkbox" id="f-chg"> tier changed</label>
+      <label><input type="checkbox" id="f-ovr"> overridden</label>
+      <span id="rcount"></span>
+      <button onclick="loadReview()">Refresh</button>
+    </div>
+    <div class="tiercols">
+      <div class="tiercol" data-tier="3"><h3><span class="badge b3">Tier 3</span> <small id="c3"></small></h3><div class="col" id="col3"></div><button id="more3" onclick="moreTier(3)" hidden>Load more</button></div>
+      <div class="tiercol" data-tier="2"><h3><span class="badge b2">Tier 2</span> <small id="c2"></small></h3><div class="col" id="col2"></div><button id="more2" onclick="moreTier(2)" hidden>Load more</button></div>
+      <div class="tiercol" data-tier="1"><h3><span class="badge b1">Tier 1</span> <small id="c1"></small></h3><div class="col" id="col1"></div><button id="more1" onclick="moreTier(1)" hidden>Load more</button></div>
+    </div>
+  </section>
+  <section id="batch" hidden>
+    <div id="keywarn"></div>
+    <div class="stat" style="margin-bottom:1em">
+      Scoring file in use: <b id="b-rubver"></b>
+      <details style="margin-top:.4em"><summary>Show full scoring file</summary>
+        <pre id="b-rubfull" style="white-space:pre-wrap;font-size:.75em;max-height:320px;overflow:auto;background:#fafafa;border:1px solid #ddd;padding:.6em"></pre>
+      </details>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><label>Batch size<br><input id="b-size" type="number" value="100" min="1" max="1000" style="width:90px"></label></div>
+      <div class="stat"><label>% repeats<br><input id="b-pct" type="number" value="10" min="0" max="50" style="width:90px"></label></div>
+      <div class="stat"><label>Model<br><input id="b-model" list="model-list" style="width:230px"></label>
+        <datalist id="model-list"></datalist></div>
+      <div class="stat"><button id="b-run" onclick="startBatch()" style="font-size:1.1em;padding:.5em 1.4em;margin-top:.9em">Run batch</button></div>
+    </div>
+    <div id="bprog"></div>
+    <div id="batchlog"></div>
+    <h3>Recent batches</h3>
+    <div id="bhist"></div>
+  </section>
+  <section id="scoring" hidden>
+    <div class="filters">
+      <b id="rub-ver"></b>
+      <span id="rub-state" style="color:#2e7d32"></span>
+    </div>
+    <div id="rub-banner"></div>
+    <textarea id="rub-text" spellcheck="false" style="width:100%;height:460px;font-family:monospace;font-size:.82em"></textarea>
+    <p><input id="rub-msg" placeholder="Commit message (optional)" style="width:60%">
+       <button onclick="saveRubric()">Save &amp; commit</button></p>
+    <h3>Version history</h3>
+    <div id="rub-hist"></div>
+  </section>
+</main>
+<dialog id="ovr-dlg">
+  <form method="dialog">
+    <p>Move <b id="ovr-name"></b> to Tier <b id="ovr-tier"></b>?</p>
+    <p><input id="ovr-reason" placeholder="Notes for the re-ranking (optional)" style="width:100%"></p>
+    <button value="ok">Save</button> <button value="cancel">Cancel</button>
+  </form>
+</dialog>
+
+<script>
+const PAGE_SIZE = 20;
+const offs = { 1: 0, 2: 0, 3: 0 };
+let batchOptsLoaded = false;
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll("header a").forEach(a => a.onclick = () => {
+  document.querySelectorAll("header a").forEach(x => x.classList.remove("active"));
+  a.classList.add("active");
+  ["dash","review","batch","scoring"].forEach(t => $(t).hidden = t !== a.dataset.tab);
+  if (a.dataset.tab === "dash") loadDash();
+  if (a.dataset.tab === "review") loadReview();
+  if (a.dataset.tab === "batch") { pollBatch(); loadDash(true); loadBatchRubric(); }
+  if (a.dataset.tab === "scoring") loadScoring();
+});
+
+async function j(url, opts) { const r = await fetch(url, opts); return r.json(); }
+
+async function loadDash(batchOnly) {
+  const s = await j("/api/stats");
+  if (batchOnly) {
+    $("keywarn").innerHTML = s.api_key_set ? "" :
+      "<div class='warn'>ANTHROPIC_API_KEY is not set — batches cannot run. Set it in photo-ranker/.env and restart the container.</div>";
+    $("b-model").placeholder = s.model;
+    if (!$("b-model").value) $("b-model").value = s.model;
+    $("model-list").innerHTML = s.models.map(m => `<option value="${m}">`).join("");
+    $("bhist").innerHTML = "<table><tr><th>#</th><th>started</th><th>size</th><th>% rep</th><th>model</th><th>rubric</th><th>status</th><th>errors</th><th>tier changes</th></tr>" +
+      s.batches.map(b => `<tr><td>${b.id}</td><td>${b.started_at}</td><td>${b.size}</td><td>${b.repeat_pct}</td><td>${b.model}</td><td>${b.algo_version}</td><td>${b.status}</td><td>${b.errors}</td><td>${b.tier_changes}</td></tr>`).join("") + "</table>";
+    return;
+  }
+  const years = Object.keys(s.eligible_by_year).sort();
+  $("f-year").innerHTML = "<option value=''>all</option>" + years.map(y => `<option>${y}</option>`).join("");
+  const pct = t => s.tier_pct[t] || 0;
+  $("dash").innerHTML = `
+  <div class="stat-row">
+    <div class="stat"><b>${s.total_scored}</b> scored of ${s.total_eligible}</div>
+    <div class="stat"><b class="badge b1">${s.tiers[1]||0}</b> Tier 1 — ${pct(1)}% <small>(target ${s.targets[1]})</small></div>
+    <div class="stat"><b class="badge b2">${s.tiers[2]||0}</b> Tier 2 — ${pct(2)}% <small>(target ${s.targets[2]})</small></div>
+    <div class="stat"><b class="badge b3">${s.tiers[3]||0}</b> Tier 3 — ${pct(3)}% <small>(target ${s.targets[3]})</small></div>
+    <div class="stat"><b>${s.overridden}</b> user overrides</div>
+    <div class="stat"><b>v${s.rubric_version}</b> rubric<br><small>T1 ≥ ${s.thresholds.t1}, T2 ≥ ${s.thresholds.t2}</small></div>
+    <div class="stat"><b>${s.model}</b><br><small>scoring model</small></div>
+  </div>
+  <h3>Coverage by year</h3>
+  <table><tr><th>Year</th><th>Scored / Eligible</th><th style="width:50%"></th></tr>
+  ${(() => { const tp = s.total_eligible ? Math.round(100*s.total_scored/s.total_eligible) : 0;
+    return `<tr style="font-weight:bold;background:#eceff1"><td>Total</td><td>${s.total_scored} / ${s.total_eligible}</td><td><div class="bar"><div style="width:${tp}%;background:#26a69a"></div></div></td></tr>`; })()}
+  ${years.map(y => { const e = s.eligible_by_year[y], d = s.scored_by_year[y]||0, p = e ? Math.round(100*d/e) : 0;
+    return `<tr><td>${y}</td><td>${d} / ${e}</td><td><div class="bar"><div style="width:${p}%;background:#4fc3f7"></div></div></td></tr>`; }).join("")}
+  </table>`;
+}
+
+function card(o) {
+  const b = `<span class="badge b${o.tier}">T${o.tier}</span>` +
+    (o.changed ? `<span class="badge chg">was T${o.prev_tier}</span>` : "") +
+    (o.overridden ? `<span class="badge ovr">override</span>` : "");
+  const hist = o.n_scores > 1 ? `<div class="hist">${o.history.map(h => `${h.at.slice(0,10)} ${h.v}: T${h.tier} (${h.composite})`).join("<br>")}</div>` : "";
+  return `<div class="card" draggable="true" data-pid="${o.photo_id}" data-name="${o.rel.split("/").pop().replace(/"/g,"")}" ondragstart="dragStart(event)">
+    <img src="/api/thumb/${o.photo_id}" loading="lazy" onclick="window.open(this.src)">
+    <div class="body">
+      ${b} <b>${o.composite}</b> <small>(Q ${o.quality} · U ${o.uniqueness} · ${o.confidence})</small>
+      <div class="path">${o.rel}</div>
+      <div class="just">${o.justification || ""}</div>${hist}
+    </div></div>`;
+}
+
+function reviewQuery(tier) {
+  const p = new URLSearchParams();
+  p.set("tier", tier);
+  if ($("f-batch").value) p.set("batch", $("f-batch").value);
+  if ($("f-year").value) p.set("year", $("f-year").value);
+  if ($("f-conf").value) p.set("conf", $("f-conf").value);
+  if ($("f-chg").checked) p.set("changed", "1");
+  if ($("f-ovr").checked) p.set("overridden", "1");
+  p.set("offset", offs[tier]); p.set("limit", PAGE_SIZE);
+  return p;
+}
+async function loadReview() {
+  if (!batchOptsLoaded) {
+    const bs = await j("/api/batches");
+    $("f-batch").innerHTML = "<option value=''>all</option>" +
+      bs.map(b => `<option value="${b.id}">#${b.id} — ${b.started_at} (${b.size} photos, ${b.algo_version})</option>`).join("");
+    batchOptsLoaded = true;
+  }
+  [1, 2, 3].forEach(t => { offs[t] = 0; loadTier(t, true); });
+}
+async function loadTier(t, reset) {
+  const d = await j("/api/photos?" + reviewQuery(t));
+  const col = $("col" + t);
+  const cards = d.items.map(card).join("");
+  if (reset) col.innerHTML = cards; else col.innerHTML += cards;
+  $("c" + t).textContent = d.total + " photos";
+  $("more" + t).hidden = offs[t] + PAGE_SIZE >= d.total;
+}
+function moreTier(t) { offs[t] += PAGE_SIZE; loadTier(t, false); }
+
+function dragStart(e) {
+  const c = e.target.closest(".card");
+  e.dataTransfer.setData("text/plain", JSON.stringify({ pid: +c.dataset.pid, name: c.dataset.name, tier: +c.closest(".tiercol").dataset.tier }));
+}
+document.addEventListener("dragover", e => {
+  const col = e.target.closest(".tiercol");
+  if (col) { e.preventDefault(); col.classList.add("dragover"); }
+});
+document.addEventListener("dragleave", e => {
+  const col = e.target.closest(".tiercol");
+  if (col && !col.contains(e.relatedTarget)) col.classList.remove("dragover");
+});
+document.addEventListener("drop", e => {
+  const col = e.target.closest(".tiercol");
+  if (!col) return;
+  e.preventDefault(); col.classList.remove("dragover");
+  try {
+    const d = JSON.parse(e.dataTransfer.getData("text/plain"));
+    if (d.pid && d.tier !== +col.dataset.tier) override(d.pid, +col.dataset.tier, d.name);
+  } catch (_) {}
+});
+
+function override(pid, tier, name) {
+  $("ovr-name").textContent = name; $("ovr-tier").textContent = tier; $("ovr-reason").value = "";
+  const dlg = $("ovr-dlg");
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== "ok") return;
+    await j("/api/override", { method: "POST", body: JSON.stringify({ photo_id: pid, tier, reason: $("ovr-reason").value }) });
+    loadReview();
+  };
+  dlg.showModal();
+}
+
+async function loadScoring(rev) {
+  const d = await j("/api/rubric" + (rev ? "?rev=" + rev : ""));
+  if (d.error) { $("rub-banner").innerHTML = `<div class="warn">${d.error}</div>`; return; }
+  $("rub-ver").textContent = "Current scoring file: v" + d.version + ` (Tier 1 \u2265 ${d.thresholds.t1}, Tier 2 \u2265 ${d.thresholds.t2})`;
+  $("rub-text").value = d.raw;
+  $("rub-text").readOnly = !!rev;
+  $("rub-state").textContent = "";
+  $("rub-banner").innerHTML = rev ?
+    `<div class="warn">Viewing historical version <b>${rev}</b> (read-only). <a href="#" onclick="loadScoring();return false">Back to current</a></div>` : "";
+  $("rub-hist").innerHTML = d.history.length ?
+    "<table><tr><th>Rev</th><th>Date</th><th>Message</th><th></th></tr>" +
+    d.history.map(h => `<tr><td><code>${h.rev}</code></td><td>${h.date}</td><td>${h.message}</td><td><button onclick="loadScoring('${h.rev}')">View</button></td></tr>`).join("") + "</table>"
+    : "<p>No git history available.</p>";
+}
+async function saveRubric() {
+  if ($("rub-text").readOnly) { alert("Viewing a historical version - return to current before saving."); return; }
+  const r = await j("/api/rubric", { method: "POST",
+    body: JSON.stringify({ text: $("rub-text").value, message: $("rub-msg").value }) });
+  if (r.error) { $("rub-state").textContent = ""; $("rub-banner").innerHTML = `<div class="warn">${r.error}</div>`; return; }
+  $("rub-banner").innerHTML = r.committed ? "" : `<div class="warn">Saved, but git commit failed: ${r.git_msg}</div>`;
+  $("rub-state").textContent = r.committed ? "Saved and committed." : "Saved.";
+  $("rub-msg").value = "";
+  loadScoring();
+}
+async function loadBatchRubric() {
+  const d = await j("/api/rubric");
+  if (d.error) return;
+  $("b-rubver").textContent = "v" + d.version;
+  $("b-rubfull").textContent = d.raw;
+}
+
+async function startBatch() {
+  const r = await j("/api/batch/start", { method: "POST",
+    body: JSON.stringify({ size: +$("b-size").value, repeat_pct: +$("b-pct").value, model: $("b-model").value.trim() }) });
+  if (r.error) alert(r.error); else pollBatch();
+}
+let pollTimer;
+async function pollBatch() {
+  clearTimeout(pollTimer);
+  const s = await j("/api/batch/status");
+  $("b-run").disabled = s.running;
+  $("bprog").innerHTML = s.total ?
+    `<p>${s.running ? "Running" : "Last run"}: ${s.done}/${s.total} · errors ${s.errors} · tier changes ${s.tier_changes}${s.model ? " · model " + s.model : ""}<br>
+     <progress value="${s.done}" max="${s.total}"></progress><br><small>${s.current || ""}</small></p>` : "<p>No batch run yet this session.</p>";
+  $("batchlog").textContent = (s.log || []).join("\n");
+  if (s.running) pollTimer = setTimeout(pollBatch, 2000);
+  else loadDash(true);
+}
+loadDash();
+</script>
+</body>
+</html>
