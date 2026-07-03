@@ -203,20 +203,11 @@ async function loadDash(batchOnly) {
 
 function card(o) {
   ITEMS[o.photo_id] = o;
-  const b = `<span class="badge b${o.tier}">T${o.tier}</span>` +
-    (o.changed ? `<span class="badge chg">was T${o.prev_tier}</span>` : "") +
-    (o.overridden ? `<span class="badge ovr">override</span>` : "");
-  const hist = o.n_scores > 1 ? `<div class="hist">${o.history.map(h => `${h.at.slice(0,10)} ${h.v}: T${h.tier} (${h.composite})`).join("<br>")}</div>` : "";
   const conf = o.confidence || "Medium";
   return `<div class="card" draggable="true" data-pid="${o.photo_id}" data-name="${o.rel.split("/").pop().replace(/"/g,"")}" ondragstart="dragStart(event)">
     <div class="thumbwrap">
       <img src="/api/thumb/${o.photo_id}" loading="lazy" onclick="openLightbox(${o.photo_id})">
       <span class="chip" title="Composite ${o.composite} · ${conf} confidence">${o.composite} ${CONF_ICON[conf] || "○"}</span>
-    </div>
-    <div class="body">
-      ${b} <b>${o.composite}</b> <small>(Q ${o.quality} · U ${o.uniqueness} · ${o.confidence})</small>
-      <div class="path">${o.rel}</div>
-      <div class="just">${o.justification || ""}</div>${hist}
     </div></div>`;
 }
 
