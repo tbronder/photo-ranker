@@ -77,7 +77,7 @@ progress { width: 100%; height: 18px; }
     <div class="stat" style="margin-bottom:1em">
       Scoring file in use: <b id="b-rubver"></b>
       <details style="margin-top:.4em"><summary>Show full scoring file</summary>
-        <pre id="b-rubfull" style="white-space:pre-wrap;font-size:.75em;max-height:320px;overflow:auto;background:#fafafa;border:1px solid #ddd;padding:.6em"></pre>
+        <iframe id="b-rubfull" sandbox="" style="width:100%;height:360px;border:1px solid #ddd;border-radius:4px;background:#fff"></iframe>
       </details>
     </div>
     <div class="stat-row">
@@ -96,9 +96,11 @@ progress { width: 100%; height: 18px; }
     <div class="filters">
       <b id="rub-ver"></b>
       <span id="rub-state" style="color:#2e7d32"></span>
+      <button id="rub-mode" onclick="toggleRubricMode()">Edit source</button>
     </div>
     <div id="rub-banner"></div>
-    <textarea id="rub-text" spellcheck="false" style="width:100%;height:460px;font-family:monospace;font-size:.82em"></textarea>
+    <iframe id="rub-view" sandbox="" style="width:100%;height:460px;border:1px solid #ddd;border-radius:4px;background:#fff"></iframe>
+    <textarea id="rub-text" hidden spellcheck="false" style="width:100%;height:460px;font-family:monospace;font-size:.82em"></textarea>
     <p><input id="rub-msg" placeholder="Commit message (optional)" style="width:60%">
        <button onclick="saveRubric()">Save &amp; commit</button></p>
     <h3>Version history</h3>
@@ -242,12 +244,23 @@ function override(pid, tier, name) {
   dlg.showModal();
 }
 
+function toggleRubricMode() {
+  const editing = $("rub-text").hidden;           // about to switch into edit mode?
+  $("rub-text").hidden = !editing;
+  $("rub-view").hidden = editing;
+  if (!editing) $("rub-view").srcdoc = $("rub-text").value;  // back to preview: render current text
+  $("rub-mode").textContent = editing ? "Preview" : "Edit source";
+}
+
 async function loadScoring(rev) {
   const d = await j("/api/rubric" + (rev ? "?rev=" + rev : ""));
   if (d.error) { $("rub-banner").innerHTML = `<div class="warn">${d.error}</div>`; return; }
   $("rub-ver").textContent = "Current scoring file: v" + d.version + ` (Tier 1 \u2265 ${d.thresholds.t1}, Tier 2 \u2265 ${d.thresholds.t2})`;
   $("rub-text").value = d.raw;
   $("rub-text").readOnly = !!rev;
+  $("rub-view").srcdoc = d.raw;
+  $("rub-view").hidden = false; $("rub-text").hidden = true;
+  $("rub-mode").textContent = "Edit source";
   $("rub-state").textContent = "";
   $("rub-banner").innerHTML = rev ?
     `<div class="warn">Viewing historical version <b>${rev}</b> (read-only). <a href="#" onclick="loadScoring();return false">Back to current</a></div>` : "";
@@ -270,7 +283,7 @@ async function loadBatchRubric() {
   const d = await j("/api/rubric");
   if (d.error) return;
   $("b-rubver").textContent = "v" + d.version;
-  $("b-rubfull").textContent = d.raw;
+  $("b-rubfull").srcdoc = d.raw;
 }
 
 async function startBatch() {
