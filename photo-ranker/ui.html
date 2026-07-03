@@ -4,46 +4,69 @@
 <meta charset="utf-8">
 <title>Photo Ranker</title>
 <style>
-:root { --t1:#2e7d32; --t2:#f9a825; --t3:#c62828; --bg:#f5f5f2; --card:#fff; }
+:root {
+  color-scheme: dark;
+  --t1:#43a047; --t2:#f2b32c; --t3:#e05555;
+  --bg:#15181b; --card:#1e2227; --card2:#262b31; --border:#3a4149;
+  --text:#e4e7eb; --muted:#a0a8b0; --accent:#4fc3f7;
+}
 * { box-sizing: border-box; }
-body { font-family: Helvetica, Arial, sans-serif; margin: 0; background: var(--bg); color: #222; }
-header { background: #263238; color: #fff; padding: .7em 1.2em; display: flex; gap: 1.5em; align-items: baseline; }
+body { font-family: Helvetica, Arial, sans-serif; margin: 0; background: var(--bg); color: var(--text); }
+header { background: #10151a; color: #fff; padding: .7em 1.2em; display: flex; gap: 1.5em; align-items: baseline; border-bottom: 1px solid var(--border); }
 header h1 { font-size: 1.1em; margin: 0 1em 0 0; }
-header a { color: #b0bec5; text-decoration: none; cursor: pointer; font-size: .95em; }
-header a.active { color: #fff; border-bottom: 2px solid #4fc3f7; }
+header a { color: #90a0ac; text-decoration: none; cursor: pointer; font-size: .95em; }
+header a.active { color: #fff; border-bottom: 2px solid var(--accent); }
 main { max-width: 1200px; margin: 1em auto; padding: 0 1em; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px,1fr)); gap: 1em; }
-.card { background: var(--card); border: 1px solid #ddd; border-radius: 6px; overflow: hidden; }
-.card img { width: 100%; height: 240px; object-fit: contain; background: #1a1a1a; cursor: pointer; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.card img { width: 100%; height: 240px; object-fit: contain; background: #0c0e10; cursor: pointer; display: block; }
 .card .body { padding: .6em .8em; font-size: .85em; }
-.path { color: #888; font-size: .8em; word-break: break-all; }
+.thumbwrap { position: relative; }
+.thumbwrap .chip { position: absolute; top: 6px; left: 6px; background: rgba(8,10,12,.72); color: #fff; font-size: .78em; font-weight: bold; padding: .15em .5em; border-radius: 4px; pointer-events: none; }
+.path { color: var(--muted); font-size: .8em; word-break: break-all; }
 .badge { display: inline-block; padding: .1em .55em; border-radius: 3px; color: #fff; font-weight: bold; }
-.b1 { background: var(--t1); } .b2 { background: var(--t2); } .b3 { background: var(--t3); }
-.chg { background: #6a1b9a; margin-left: .4em; }
-.ovr { background: #455a64; margin-left: .4em; }
+.b1 { background: var(--t1); } .b2 { background: var(--t2); color: #1c1c1c; } .b3 { background: var(--t3); }
+.chg { background: #8e44ad; margin-left: .4em; }
+.ovr { background: #546e7a; margin-left: .4em; }
 .tierbtns button { margin-right: .3em; cursor: pointer; }
 .just { margin: .4em 0; }
-.hist { font-size: .78em; color: #666; }
+.hist { font-size: .78em; color: var(--muted); }
 .filters { display: flex; gap: .8em; flex-wrap: wrap; margin: 0 0 1em; align-items: center; }
 .filters select, .filters input, button { padding: .3em .5em; }
+input, select, textarea, button { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
+button { cursor: pointer; }
+button:hover { background: #313841; }
 .stat-row { display: flex; gap: 1em; flex-wrap: wrap; margin-bottom: 1em; }
-.stat { background: var(--card); border: 1px solid #ddd; border-radius: 6px; padding: .8em 1.2em; min-width: 140px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: .8em 1.2em; min-width: 140px; }
 .stat b { font-size: 1.5em; display: block; }
 table { border-collapse: collapse; background: var(--card); width: 100%; }
-th, td { border: 1px solid #ddd; padding: .4em .7em; text-align: left; font-size: .9em; }
-th { background: #eceff1; }
-.bar { background: #eee; height: 14px; border-radius: 7px; overflow: hidden; }
+th, td { border: 1px solid var(--border); padding: .4em .7em; text-align: left; font-size: .9em; }
+th { background: var(--card2); }
+.bar { background: #2b3138; height: 14px; border-radius: 7px; overflow: hidden; }
 .bar div { height: 100%; }
-#batchlog { background: #111; color: #9ccc65; font-family: monospace; font-size: .8em; padding: .8em; max-height: 240px; overflow: auto; white-space: pre-wrap; }
-dialog { border: 1px solid #999; border-radius: 8px; max-width: 480px; }
+#batchlog { background: #0c0e10; color: #9ccc65; font-family: monospace; font-size: .8em; padding: .8em; max-height: 240px; overflow: auto; white-space: pre-wrap; border: 1px solid var(--border); border-radius: 4px; }
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; max-width: 480px; }
+dialog::backdrop { background: rgba(0,0,0,.6); }
 progress { width: 100%; height: 18px; }
-.warn { background: #fff3e0; border-left: 4px solid #ef6c00; padding: .6em 1em; margin-bottom: 1em; }
+.warn { background: #3a2a12; border-left: 4px solid #f0a030; padding: .6em 1em; margin-bottom: 1em; }
 .tiercols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1em; align-items: start; }
+.tiercol { border-radius: 10px; padding: .6em; border: 1px solid var(--border); }
+.tiercol[data-tier="3"] { background: #271c1c; border-color: #4a2f2f; }
+.tiercol[data-tier="2"] { background: #272113; border-color: #4a3f26; }
+.tiercol[data-tier="1"] { background: #1b2618; border-color: #2f4a30; }
 .tiercol h3 { margin: .2em 0 .5em; }
 .tiercol .col { min-height: 320px; display: flex; flex-direction: column; gap: .8em; }
-.tiercol.dragover .col { outline: 3px dashed #4fc3f7; outline-offset: 4px; }
+.tiercol.dragover .col { outline: 3px dashed var(--accent); outline-offset: 4px; }
 .tiercols .card img { height: 150px; }
 .tiercols .card { cursor: grab; }
+#lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 2em; }
+#lightbox[hidden] { display: none; }
+.lb-inner { max-width: min(1400px, 94vw); max-height: 92vh; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; position: relative; }
+#lb-img { max-width: 100%; max-height: 62vh; object-fit: contain; background: #000; }
+.lb-details { padding: .8em 1.2em; font-size: .88em; overflow: auto; }
+.lb-details p { margin: .45em 0; }
+.lb-meta { color: var(--muted); }
+.lb-close { position: absolute; top: .4em; right: .5em; font-size: 1.2em; line-height: 1; background: rgba(8,10,12,.6); border: none; color: #fff; border-radius: 4px; padding: .15em .45em; z-index: 2; }
 </style>
 </head>
 <body>
@@ -77,7 +100,7 @@ progress { width: 100%; height: 18px; }
     <div class="stat" style="margin-bottom:1em">
       Scoring file in use: <b id="b-rubver"></b>
       <details style="margin-top:.4em"><summary>Show full scoring file</summary>
-        <iframe id="b-rubfull" sandbox="" style="width:100%;height:360px;border:1px solid #ddd;border-radius:4px;background:#fff"></iframe>
+        <iframe id="b-rubfull" sandbox="" style="width:100%;height:360px;border:1px solid var(--border);border-radius:4px;background:#fff"></iframe>
       </details>
     </div>
     <div class="stat-row">
@@ -86,7 +109,7 @@ progress { width: 100%; height: 18px; }
       <div class="stat"><label>Model<br><input id="b-model" list="model-list" style="width:230px"></label>
         <datalist id="model-list"></datalist></div>
       <div class="stat"><button id="b-run" onclick="startBatch()" style="font-size:1.1em;padding:.5em 1.4em;margin-top:.9em">Run batch</button>
-        <div id="b-err" style="color:#c62828;font-size:.85em;margin-top:.4em"></div></div>
+        <div id="b-err" style="color:#e05555;font-size:.85em;margin-top:.4em"></div></div>
     </div>
     <div id="bprog"></div>
     <div id="batchlog"></div>
@@ -96,11 +119,11 @@ progress { width: 100%; height: 18px; }
   <section id="scoring" hidden>
     <div class="filters">
       <b id="rub-ver"></b>
-      <span id="rub-state" style="color:#2e7d32"></span>
+      <span id="rub-state" style="color:#81c784"></span>
       <button id="rub-mode" onclick="toggleRubricMode()">Edit source</button>
     </div>
     <div id="rub-banner"></div>
-    <iframe id="rub-view" sandbox="" style="width:100%;height:460px;border:1px solid #ddd;border-radius:4px;background:#fff"></iframe>
+    <iframe id="rub-view" sandbox="" style="width:100%;height:460px;border:1px solid var(--border);border-radius:4px;background:#fff"></iframe>
     <textarea id="rub-text" hidden spellcheck="false" style="width:100%;height:460px;font-family:monospace;font-size:.82em"></textarea>
     <p><input id="rub-msg" placeholder="Commit message (optional)" style="width:60%">
        <button onclick="saveRubric()">Save &amp; commit</button></p>
@@ -115,12 +138,22 @@ progress { width: 100%; height: 18px; }
     <button value="ok">Save</button> <button value="cancel">Cancel</button>
   </form>
 </dialog>
+<div id="lightbox" hidden onclick="if(event.target===this)closeLightbox()">
+  <div class="lb-inner">
+    <button class="lb-close" onclick="closeLightbox()" title="Close">&#10005;</button>
+    <img id="lb-img" alt="">
+    <div class="lb-details" id="lb-details"></div>
+  </div>
+</div>
 
 <script>
 const PAGE_SIZE = 20;
 const offs = { 1: 0, 2: 0, 3: 0 };
 let batchOptsLoaded = false;
 const $ = id => document.getElementById(id);
+const ITEMS = {};
+const CONF_ICON = { High: "●", Medium: "◐", Low: "○" };
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 document.querySelectorAll("header a").forEach(a => a.onclick = () => {
   document.querySelectorAll("header a").forEach(x => x.classList.remove("active"));
@@ -162,25 +195,56 @@ async function loadDash(batchOnly) {
   <h3>Coverage by year</h3>
   <table><tr><th>Year</th><th>Scored / Eligible</th><th style="width:50%"></th></tr>
   ${(() => { const tp = s.total_eligible ? Math.round(100*s.total_scored/s.total_eligible) : 0;
-    return `<tr style="font-weight:bold;background:#eceff1"><td>Total</td><td>${s.total_scored} / ${s.total_eligible}</td><td><div class="bar"><div style="width:${tp}%;background:#26a69a"></div></div></td></tr>`; })()}
+    return `<tr style="font-weight:bold;background:var(--card2)"><td>Total</td><td>${s.total_scored} / ${s.total_eligible}</td><td><div class="bar"><div style="width:${tp}%;background:#26a69a"></div></div></td></tr>`; })()}
   ${years.map(y => { const e = s.eligible_by_year[y], d = s.scored_by_year[y]||0, p = e ? Math.round(100*d/e) : 0;
     return `<tr><td>${y}</td><td>${d} / ${e}</td><td><div class="bar"><div style="width:${p}%;background:#4fc3f7"></div></div></td></tr>`; }).join("")}
   </table>`;
 }
 
 function card(o) {
+  ITEMS[o.photo_id] = o;
   const b = `<span class="badge b${o.tier}">T${o.tier}</span>` +
     (o.changed ? `<span class="badge chg">was T${o.prev_tier}</span>` : "") +
     (o.overridden ? `<span class="badge ovr">override</span>` : "");
   const hist = o.n_scores > 1 ? `<div class="hist">${o.history.map(h => `${h.at.slice(0,10)} ${h.v}: T${h.tier} (${h.composite})`).join("<br>")}</div>` : "";
+  const conf = o.confidence || "Medium";
   return `<div class="card" draggable="true" data-pid="${o.photo_id}" data-name="${o.rel.split("/").pop().replace(/"/g,"")}" ondragstart="dragStart(event)">
-    <img src="/api/thumb/${o.photo_id}" loading="lazy" onclick="window.open(this.src)">
+    <div class="thumbwrap">
+      <img src="/api/thumb/${o.photo_id}" loading="lazy" onclick="openLightbox(${o.photo_id})">
+      <span class="chip" title="Composite ${o.composite} · ${conf} confidence">${o.composite} ${CONF_ICON[conf] || "○"}</span>
+    </div>
     <div class="body">
       ${b} <b>${o.composite}</b> <small>(Q ${o.quality} · U ${o.uniqueness} · ${o.confidence})</small>
       <div class="path">${o.rel}</div>
       <div class="just">${o.justification || ""}</div>${hist}
     </div></div>`;
 }
+
+function openLightbox(pid) {
+  const o = ITEMS[pid];
+  if (!o) return;
+  $("lb-img").src = "/api/full/" + pid;
+  const conf = o.confidence || "Medium";
+  const hist = o.n_scores > 1 ?
+    "<h4>Score history</h4><table>" +
+    o.history.map(h => `<tr><td>${esc(h.at)}</td><td>${esc(h.v)}</td><td>T${h.tier} (${h.composite})</td><td>${esc(h.just || "")}</td></tr>`).join("") +
+    "</table>" : "";
+  $("lb-details").innerHTML = `
+    <div class="path">${esc(o.rel)}</div>
+    <p><span class="badge b${o.tier}">Tier ${o.tier}</span>
+      <b>${o.composite}</b> composite · Q ${o.quality} · U ${o.uniqueness} ·
+      <span title="${esc(conf)} confidence">${CONF_ICON[conf] || "○"}</span> ${esc(conf)} confidence</p>
+    <p class="lb-meta">${esc(o.version)} · scored ${esc(o.scored_at)}</p>
+    <p>${esc(o.justification || "")}</p>${hist}`;
+  $("lightbox").hidden = false;
+}
+function closeLightbox() {
+  $("lightbox").hidden = true;
+  $("lb-img").removeAttribute("src");
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("lightbox").hidden) closeLightbox();
+});
 
 function reviewQuery(tier) {
   const p = new URLSearchParams();
@@ -256,7 +320,7 @@ function toggleRubricMode() {
 async function loadScoring(rev) {
   const d = await j("/api/rubric" + (rev ? "?rev=" + rev : ""));
   if (d.error) { $("rub-banner").innerHTML = `<div class="warn">${d.error}</div>`; return; }
-  $("rub-ver").textContent = "Current scoring file: v" + d.version + ` (Tier 1 \u2265 ${d.thresholds.t1}, Tier 2 \u2265 ${d.thresholds.t2})`;
+  $("rub-ver").textContent = "Current scoring file: v" + d.version + ` (Tier 1 ≥ ${d.thresholds.t1}, Tier 2 ≥ ${d.thresholds.t2})`;
   $("rub-text").value = d.raw;
   $("rub-text").readOnly = !!rev;
   $("rub-view").srcdoc = d.raw;
