@@ -4,3 +4,4 @@ review-round1/*
 **/.env
 photo_rankings.db
 photo-ranker/__pycache__
+shared_album_comments.json
